@@ -7,6 +7,57 @@ interface FeatureTracks {
   tracks: Track[]
 }
 
+function childElements(el: Element, localName: string): Element[] {
+  return Array.from(el.children).filter((c) => c.localName === localName)
+}
+
+function childText(el: Element, localName: string): string | undefined {
+  return childElements(el, localName)[0]?.textContent?.trim() || undefined
+}
+
+function parseCoords(text: string): number[][] {
+  return text.trim().split(/\s+/).filter(Boolean).map((t) => t.split(',').map(Number))
+}
+
+/**
+ * カシミール 3D のルートのフォルダを読む（タスク 20261218-kml-io-casmir）。
+ * Folder（名前 = ルート名）の直下に Folder "Points"（点ごとの Point の Placemark。TimeStamp つき）と
+ * LineString の Placemark があるものを 1 ルートにする。座標は LineString、時刻は Points から取る
+ * （点の数が LineString と同じときだけ順に対応させる）。点の名前（AW0002 など）は通し番号なので読まない。
+ * 読んだフォルダは doc から取り除く。
+ */
+function parseCasmirRoutes(doc: Document): FeatureTracks[] {
+  const groups: FeatureTracks[] = []
+  const folders = Array.from(doc.getElementsByTagNameNS('*', 'Folder'))
+  for (const folder of folders) {
+    const pointsFolder = childElements(folder, 'Folder').find((f) => childText(f, 'name') === 'Points')
+    const pathPlacemark = childElements(folder, 'Placemark').find((p) => p.getElementsByTagNameNS('*', 'LineString').length > 0)
+    if (!pointsFolder || !pathPlacemark) continue
+    const coordsText = pathPlacemark.getElementsByTagNameNS('*', 'coordinates')[0]?.textContent ?? ''
+    const coords = parseCoords(coordsText)
+    if (coords.length === 0) continue
+
+    const pts = childElements(pointsFolder, 'Placemark').map((pm) => ({
+      when: pm.getElementsByTagNameNS('*', 'when')[0]?.textContent?.trim(),
+    }))
+    const aligned = pts.length === coords.length
+
+    const points: TrackPoint[] = coords.map((c, i) => {
+      const pt: TrackPoint = { lat: c[1], lng: c[0] }
+      if (c[2] != null && !Number.isNaN(c[2])) pt.ele = c[2]
+      if (aligned && pts[i].when) {
+        const d = new Date(pts[i].when!)
+        if (!Number.isNaN(d.getTime())) pt.time = d
+      }
+      return pt
+    })
+    const name = childText(folder, 'name')
+    groups.push({ name, tracks: [{ name, points }] })
+    folder.parentNode?.removeChild(folder)
+  }
+  return groups
+}
+
 export function parseKml(text: string, fileName: string): RouteData[] {
   const parser = new DOMParser()
   const doc = parser.parseFromString(text, 'application/xml')
@@ -17,9 +68,12 @@ export function parseKml(text: string, fileName: string): RouteData[] {
     throw new Error(`KMLの解析に失敗しました（不正なXML）: ${parseError.textContent?.trim().slice(0, 120) ?? ''}`)
   }
 
+  // カシミール 3D の形（Folder <ルート名> > Folder "Points" + Placemark "Path"）は、先に 1 ルートとして読み、
+  // そのフォルダを文書から外してから残りを togeojson に渡す（点を単独のウェイポイントにしないため）
+  const featureGroups: FeatureTracks[] = parseCasmirRoutes(doc)
+
   const geojson = kml(doc) as FeatureCollection
 
-  const featureGroups: FeatureTracks[] = []
   const standaloneWaypoints: RouteData['standaloneWaypoints'] = []
 
   geojson.features.forEach((feature) => {

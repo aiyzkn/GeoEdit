@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- E2E テスト用 KML フィクスチャ。カシミール 3D の書き出しと同じ構成（Routes > ルート名 > Points + Path）。ルートは 2 本 -->
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2" xmlns:kml="http://www.opengis.net/kml/2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+<Document>
+<Style id="route_n">
+<IconStyle>
+<Icon>
+<href>http://maps.google.com/mapfiles/kml/paddle/blu-blank.png</href>
+</Icon>
+</IconStyle>
+</Style>
+<Folder>
+<name>Routes</name>
+<Folder>
+<name>東京駅の周り</name>
+<Folder>
+<name>Points</name>
+<Placemark>
+<name>AD0001</name>
+<TimeStamp><when>2021-01-31T09:13:47Z</when></TimeStamp>
+<styleUrl>#route</styleUrl>
+<Point>
+<coordinates>139.767125,35.681236,0.000000</coordinates>
+</Point>
+<ExtendedData>
+	<Data name="IconNumber">
+		<value>901001</value>
+	</Data>
+</ExtendedData>
+</Placemark>
+<Placemark>
+<name>AW0002</name>
+<TimeStamp><when>2021-01-31T09:13:57Z</when></TimeStamp>
+<styleUrl>#route</styleUrl>
+<Point>
+<coordinates>139.768000,35.682000,0.000000</coordinates>
+</Point>
+</Placemark>
+<Placemark>
+<name>AW0003</name>
+<TimeStamp><when>2021-01-31T09:14:07Z</when></TimeStamp>
+<styleUrl>#route</styleUrl>
+<Point>
+<coordinates>139.769500,35.683000,0.000000</coordinates>
+</Point>
+</Placemark>
+</Folder>
+<Placemark>
+<name>Path</name>
+<Style>
+<LineStyle>
+ <color>ff0000ff</color>
+ <width>2</width>
+</LineStyle>
+</Style>
+<LineString>
+<tessellate>1</tessellate>
+<coordinates>
+139.767125,35.681236,0.000000
+139.768000,35.682000,0.000000
+139.769500,35.683000,0.000000
+</coordinates>
+</LineString>
+</Placemark>
+</Folder>
+<Folder>
+<name>皇居の周り</name>
+<Folder>
+<name>Points</name>
+<Placemark>
+<name>AX0001</name>
+<TimeStamp><when>2021-01-31T10:00:00Z</when></TimeStamp>
+<styleUrl>#route</styleUrl>
+<Point>
+<coordinates>139.752000,35.685000,0.000000</coordinates>
+</Point>
+</Placemark>
+<Placemark>
+<name>AX0002</name>
+<TimeStamp><when>2021-01-31T10:00:10Z</when></TimeStamp>
+<styleUrl>#route</styleUrl>
+<Point>
+<coordinates>139.753000,35.686000,0.000000</coordinates>
+</Point>
+</Placemark>
+</Folder>
+<Placemark>
+<name>Path</name>
+<LineString>
+<tessellate>1</tessellate>
+<coordinates>
+139.752000,35.685000,0.000000
+139.753000,35.686000,0.000000
+</coordinates>
+</LineString>
+</Placemark>
+</Folder>
+</Folder>
+</Document>
+</kml>

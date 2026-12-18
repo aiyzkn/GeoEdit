@@ -73,8 +73,27 @@ test('KMLとしてエクスポートできる（Placemark・LineString）', asyn
   expect(content).toContain('<kml')
   expect(content).toContain('<LineString>')
   expect(content).toContain('<coordinates>')
-  // KMLは lng,lat,ele 形式
-  expect(content).toContain('139.767125,35.681236,3')
+  // KMLは lng,lat,ele 形式（小数 6 桁）
+  expect(content).toContain('139.767125,35.681236,3.000000')
+  // カシミール 3D と同じ構成（Routes > ルート名 > Points + Path）
+  expect(content).toContain('<name>Routes</name>')
+  expect(content).toContain('<name>Points</name>')
+  expect(content).toContain('<name>Path</name>')
+  expect(content.match(/<Point>/g)).toHaveLength(5)
+})
+
+test('カシミール 3D の KML を読んで書き出すと、同じ構成と時刻に戻る', async ({ page }) => {
+  await openFilesViaButton(page, 'casmir.kml')
+  await expect(page.getByText('3 pts · 1 trk')).toBeVisible()
+  // ルートが 2 本あるので、1 本目（東京駅の周り）の行のエクスポートを押す
+  await page.getByTitle('エクスポート').first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'KML', exact: true }).click()
+  const { content } = await download(page, dialog)
+
+  expect(content).toContain('<Folder>\n<name>Routes</name>\n<Folder>\n<name>東京駅の周り</name>')
+  expect(content).toContain('<TimeStamp><when>2021-01-31T09:13:57Z</when></TimeStamp>')
+  expect(content).toContain('139.769500,35.683000,0.000000')
 })
 
 test('GPX出力モードを切り替えられる（最小形式）', async ({ page }) => {
