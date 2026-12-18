@@ -27,6 +27,16 @@ test('KMLを読み込む（ルート名はPlacemarkのname由来）', async ({ p
   await expect(page.getByText('3 pts · 1 trk')).toBeVisible()
 })
 
+test('カシミール 3D の KML を読む（ルートのフォルダ 1 つ = 1 ルート、点はウェイポイントにしない）', async ({ page }) => {
+  await openFilesViaButton(page, 'casmir.kml')
+  await expect(page.getByText('読み込み完了: casmir.kml')).toBeVisible()
+  await expect(page.getByText('東京駅の周り', { exact: true })).toBeVisible()
+  await expect(page.getByText('皇居の周り', { exact: true })).toBeVisible()
+  await expect(page.getByText('3 pts · 1 trk')).toBeVisible()
+  await expect(page.getByText('2 pts · 1 trk')).toBeVisible()
+  await expect(page.getByText('Path', { exact: true })).toHaveCount(0)
+})
+
 test('Point Featureのみのファイルは、既定の「トラックとして開く」ではトラックへ変換される', async ({ page }) => {
   // パーサーは Point のみのファイルを kind='waypoint' として読むが、loadFiles は
   // openAsKind（既定 'track'）で convertRouteKind を通す。waypoint→track 変換により

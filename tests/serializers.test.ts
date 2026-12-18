@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serializeGpx } from '../src/lib/serializers/gpxSerializer.ts'
 import { serializeGeoJson } from '../src/lib/serializers/geojsonSerializer.ts'
-import { serializeKml } from '../src/lib/serializers/kmlSerializer.ts'
+import { serializeKml, kmlLineColor } from '../src/lib/serializers/kmlSerializer.ts'
 import type { RouteData, TrackPoint } from '../src/types/route.ts'
 
 const p = (lat: number, lng: number, extra: Partial<TrackPoint> = {}): TrackPoint => ({ lat, lng, ...extra })
@@ -116,30 +116,53 @@ test('serializeGeoJson: standaloneWaypoints は Point Feature として出力', 
   assert.equal(point.properties.description, 'd')
 })
 
-// ── KML ──────────────────────────────────────────────────────────────
-test('serializeKml: Placemark/LineString/coordinates を生成', () => {
+// ── KML（カシミール 3D と同じ構成。タスク 20261218-kml-io-casmir）──────────
+test('serializeKml: Routes > ルート名 > Points + Path の構成で出力', () => {
   const kml = serializeKml(route())
-  assert.match(kml, /<kml/)
-  assert.match(kml, /<Placemark>/)
-  assert.match(kml, /<LineString>/)
-  // lng,lat,ele 形式
-  assert.match(kml, /139,35,10/)
+  assert.match(kml, /<kml xmlns="http:\/\/www\.opengis\.net\/kml\/2\.2"/)
+  assert.match(kml, /<StyleMap id="route">/)
+  assert.match(kml, /<Folder>\n<name>Routes<\/name>\n<Folder>\n<name>MyRoute<\/name>\n<Folder>\n<name>Points<\/name>/)
+  // 点ごとの Placemark（styleUrl・Point・IconNumber）
+  assert.equal((kml.match(/<styleUrl>#route<\/styleUrl>/g) ?? []).length, 2)
+  assert.equal((kml.match(/<Point>/g) ?? []).length, 2)
+  assert.match(kml, /<Data name="IconNumber">\n\t\t<value>901001<\/value>/)
+  // Path の線（既定の赤・幅 2）と、小数 6 桁の lng,lat,ele
+  assert.match(kml, /<name>Path<\/name>\n<Style>\n<LineStyle>\n <color>ff0000ff<\/color>\n <width>2<\/width>/)
+  assert.match(kml, /<tessellate>1<\/tessellate>\n<coordinates>\n139\.000000,35\.000000,10\.000000\n139\.100000,35\.100000,20\.000000\n<\/coordinates>/)
 })
 
-test('serializeKml: 標高が無い点は z=0 で出力', () => {
+test('serializeKml: 時刻は TimeStamp（ミリ秒なしの UTC）、点の名前は連番', () => {
+  const kml = serializeKml(route({ tracks: [{ points: [p(35, 139, { time: new Date('2021-01-31T09:13:47.123Z') })] }] }))
+  assert.match(kml, /<name>P0001<\/name>\n<TimeStamp><when>2021-01-31T09:13:47Z<\/when><\/TimeStamp>/)
+})
+
+test('serializeKml: 標高が無い点は 0 で出力', () => {
   const kml = serializeKml(route({ tracks: [{ points: [p(35, 139)] }] }))
-  assert.match(kml, /139,35,0/)
+  assert.match(kml, /139\.000000,35\.000000,0\.000000/)
 })
 
-test('serializeKml: ドキュメント名と特殊文字エスケープ', () => {
+test('serializeKml: ルートの色を aabbggrr にする', () => {
+  assert.equal(kmlLineColor('#3388ff'), 'ffff8833')
+  assert.equal(kmlLineColor(undefined), 'ff0000ff')
+  assert.match(serializeKml(route({ color: '#00ff00' })), /<color>ff00ff00<\/color>/)
+})
+
+test('serializeKml: トラックが複数ならトラックごとにルートのフォルダを作る', () => {
+  const kml = serializeKml(route({ tracks: [{ name: 'A', points: [p(35, 139)] }, { points: [p(36, 140)] }] }))
+  assert.match(kml, /<Folder>\n<name>A<\/name>/)
+  assert.match(kml, /<Folder>\n<name>MyRoute \(2\)<\/name>/)
+  assert.equal((kml.match(/<name>Path<\/name>/g) ?? []).length, 2)
+})
+
+test('serializeKml: ルート名（フォルダ名）の特殊文字エスケープ', () => {
   const kml = serializeKml(route({ name: 'A&B<C>' }))
   assert.match(kml, /<name>A&amp;B&lt;C&gt;<\/name>/)
 })
 
-test('serializeKml: standaloneWaypoints は Point Placemark として出力', () => {
-  const r = route({ standaloneWaypoints: [{ lat: 1, lng: 2, name: 'wp', desc: 'メモ' }] })
+test('serializeKml: standaloneWaypoints は Point Placemark として出力（Routes は出さない）', () => {
+  const r = route({ tracks: [], standaloneWaypoints: [{ lat: 1, lng: 2, name: 'wp', desc: 'メモ' }] })
   const kml = serializeKml(r)
-  assert.match(kml, /<Point>/)
-  assert.match(kml, /<coordinates>2,1,0<\/coordinates>/)
+  assert.doesNotMatch(kml, /<name>Routes<\/name>/)
+  assert.match(kml, /<coordinates>2\.000000,1\.000000,0\.000000<\/coordinates>/)
   assert.match(kml, /<description>メモ<\/description>/)
 })
