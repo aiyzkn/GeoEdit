@@ -7,6 +7,7 @@
  *   - ルート名の衝突（同一ファイル内・別ファイル間のいずれも自動リネームで全件読み込む）
  *   - エラー系（未対応拡張子・不正XML）
  */
+import { readFileSync } from 'node:fs'
 import { test, expect, setup, openFilesViaButton, dropFileOnMap, switchTab } from './helpers'
 
 test.beforeEach(async ({ page }) => {
@@ -35,6 +36,30 @@ test('カシミール 3D の KML を読む（ルートのフォルダ 1 つ = 1 
   await expect(page.getByText('3 pts · 1 trk')).toBeVisible()
   await expect(page.getByText('2 pts · 1 trk')).toBeVisible()
   await expect(page.getByText('Path', { exact: true })).toHaveCount(0)
+})
+
+test('KML の gx:Track・gx:MultiTrack・MultiGeometry を読む（時刻も読む）', async ({ page }) => {
+  await openFilesViaButton(page, 'gx-track.kml')
+  await expect(page.getByText('読み込み完了: gx-track.kml（3 ルート）')).toBeVisible()
+  await expect(page.getByText('2 pts · 1 trk')).toBeVisible() // 2 点の gx:Track
+  await expect(page.getByText('5 pts · 2 trk')).toBeVisible() // gx:MultiTrack（3 点 + 位置の無い時刻を除く 2 点）
+  await expect(page.getByText('4 pts · 2 trk')).toBeVisible() // MultiGeometry
+
+  // パーサーの戻り値で、時刻と、図形の無い Placemark・点の扱いを確かめる
+  const kml = readFileSync(new URL('./fixtures/gx-track.kml', import.meta.url), 'utf-8')
+  const routes = await page.evaluate(async (text) => {
+    const path = '/src/lib/parsers/kmlParser.ts'
+    const { parseKml } = await import(path)
+    return JSON.parse(JSON.stringify(parseKml(text, 'gx-track.kml')))
+  }, kml)
+  expect(routes[0].tracks[0].points).toEqual([
+    { lat: 35.68, lng: 139.76, ele: 3, time: '2026-01-01T00:00:00.000Z' },
+    { lat: 35.681, lng: 139.761, ele: 4, time: '2026-01-01T00:01:00.000Z' },
+  ])
+  expect(routes[1].tracks[1].points.map((p: { time?: string }) => p.time)).toEqual([
+    '2026-01-01T02:00:00.000Z', '2026-01-01T02:02:00.000Z',
+  ])
+  expect(routes[0].standaloneWaypoints.map((w: { name?: string }) => w.name)).toEqual(['休憩'])
 })
 
 test('Point Featureのみのファイルは、既定の「トラックとして開く」ではトラックへ変換される', async ({ page }) => {

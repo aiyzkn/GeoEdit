@@ -1,6 +1,6 @@
 /** ページのタイトル・ヘッダー・バージョン情報・GPX の creator に出すアプリケーション名（1.2.0 で「GeoJSON / GPX / KML Editor」から変更） */
 export const APP_NAME = 'Route Editor'
-export const APP_VERSION = '1.4.1'
+export const APP_VERSION = '1.4.2'
 
 export interface ReleaseEntry {
   version: string
@@ -14,6 +14,14 @@ export interface ReleaseEntry {
  * セマンティックバージョニング: 互換性のない大規模更改.一般的な機能追加.バグフィックス
  */
 export const CHANGELOG: ReleaseEntry[] = [
+  {
+    version: '1.4.2',
+    date: '2026-12-23',
+    type: 'patch',
+    notes: [
+      'KML の時刻つきの軌跡（gx:Track・gx:MultiTrack）の時刻を読むように。1 つの Placemark に複数の線があるファイル（MultiGeometry）も読めるように。図形の無い Placemark があっても読み込みが止まらないように',
+    ],
+  },
   {
     version: '1.4.1',
     date: '2026-11-26',
