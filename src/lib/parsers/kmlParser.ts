@@ -58,6 +58,43 @@ function parseCasmirRoutes(doc: Document): FeatureTracks[] {
   return groups
 }
 
+/**
+ * gx:Track（時刻つきの軌跡。Google Earth など）を持つ Placemark を読む。Placemark 1 つ = 1 ルート、
+ * gx:MultiTrack の中の gx:Track はそれぞれ 1 トラックにする。
+ * togeojson は時刻を別の場所（coordinateProperties.times）に入れ、2 点以下を Point にし、複数の軌跡を
+ * GeometryCollection で返すので、自前で読む。読んだ gx:Track は doc から取り除く。
+ */
+function parseGxTracks(doc: Document): FeatureTracks[] {
+  const groups: FeatureTracks[] = []
+  for (const placemark of Array.from(doc.getElementsByTagNameNS('*', 'Placemark'))) {
+    const name = childText(placemark, 'name')
+    const tracks: Track[] = []
+    for (const el of Array.from(placemark.getElementsByTagNameNS('*', 'Track'))) {
+      // when と coord は同じ順・同じ数で並ぶ（KML の拡張の決まり）。数が違えば対応が分からないので時刻は使わない
+      const whens = childElements(el, 'when').map((w) => w.textContent?.trim() ?? '')
+      const coords = childElements(el, 'coord').map((c) => (c.textContent ?? '').trim().split(/\s+/).map(Number))
+      const aligned = whens.length === coords.length
+      const points: TrackPoint[] = []
+      coords.forEach((c, i) => {
+        // 位置の無い時刻は、空の coord で表される
+        if (c.length < 2 || Number.isNaN(c[0]) || Number.isNaN(c[1])) return
+        const pt: TrackPoint = { lat: c[1], lng: c[0] }
+        if (c[2] != null && !Number.isNaN(c[2])) pt.ele = c[2]
+        if (aligned && whens[i]) {
+          const d = new Date(whens[i])
+          if (!Number.isNaN(d.getTime())) pt.time = d
+        }
+        points.push(pt)
+      })
+      if (points.length === 0) continue
+      tracks.push({ name, points })
+      el.parentNode?.removeChild(el)
+    }
+    if (tracks.length > 0) groups.push({ name, tracks })
+  }
+  return groups
+}
+
 export function parseKml(text: string, fileName: string): RouteData[] {
   const parser = new DOMParser()
   const doc = parser.parseFromString(text, 'application/xml')
@@ -70,7 +107,7 @@ export function parseKml(text: string, fileName: string): RouteData[] {
 
   // カシミール 3D の形（Folder <ルート名> > Folder "Points" + Placemark "Path"）は、先に 1 ルートとして読み、
   // そのフォルダを文書から外してから残りを togeojson に渡す（点を単独のウェイポイントにしないため）
-  const featureGroups: FeatureTracks[] = parseCasmirRoutes(doc)
+  const featureGroups: FeatureTracks[] = [...parseCasmirRoutes(doc), ...parseGxTracks(doc)]
 
   const geojson = kml(doc) as FeatureCollection
 
@@ -79,6 +116,9 @@ export function parseKml(text: string, fileName: string): RouteData[] {
   geojson.features.forEach((feature) => {
     const name = (feature.properties?.name as string | undefined) ?? undefined
     const timeArr: string[] = feature.properties?.coordTimes ?? []
+
+    // 図形の無い Placemark（gx:Track だけを持っていたものを含む）
+    if (!feature.geometry) return
 
     if (feature.geometry.type === 'LineString') {
       const geom = feature.geometry as LineString
@@ -103,6 +143,26 @@ export function parseKml(text: string, fileName: string): RouteData[] {
         return { name, points }
       })
       featureGroups.push({ name, tracks })
+    } else if (feature.geometry.type === 'GeometryCollection') {
+      // MultiGeometry: 線はまとめて 1 ルート（線 1 本 = 1 トラック）、点は単独のウェイポイントにする
+      const tracks: Track[] = []
+      for (const geom of feature.geometry.geometries) {
+        if (geom.type === 'LineString') {
+          tracks.push({
+            name,
+            points: geom.coordinates.map((c) => ({ lat: c[1], lng: c[0], ...(c[2] != null ? { ele: c[2] } : {}) })),
+          })
+        } else if (geom.type === 'Point') {
+          standaloneWaypoints.push({
+            lat: geom.coordinates[1],
+            lng: geom.coordinates[0],
+            ele: geom.coordinates[2] ?? undefined,
+            name,
+            desc: feature.properties?.description as string | undefined,
+          })
+        }
+      }
+      if (tracks.length > 0) featureGroups.push({ name, tracks })
     } else if (feature.geometry.type === 'Point') {
       const geom = feature.geometry as Point
       standaloneWaypoints.push({
