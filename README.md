@@ -20,18 +20,13 @@ Route Editor — GeoJSON / GPX / KML のルートを閲覧・編集するブラ�
 |---|---|---|---|
 | GPX | `.gpx` | 1 ファイル = 1 ルート（名前はファイル名）。`trkseg`・`rte` は、ルートの中のトラックになる | 点の `time` |
 | GeoJSON | `.geojson`、`.json` | `LineString`・`MultiLineString` の Feature 1 件 = 1 ルート | `properties` の `coordTimes` または `times` |
-| KML | `.kml` | `LineString` の Placemark 1 件 = 1 ルート。カシミール 3D のルート（`Points` のフォルダーと線を持つフォルダー）は、フォルダー 1 つ = 1 ルート | カシミール 3D のルートの点の `TimeStamp` だけ |
+| KML | `.kml` | 線（`LineString`、`gx:Track`）を持つ Placemark 1 件 = 1 ルート。複数の線（`MultiGeometry`、`gx:MultiTrack`）は、ルートの中のトラックになる。カシミール 3D のルート（`Points` のフォルダーと線を持つフォルダー）は、フォルダー 1 つ = 1 ルート | `gx:Track` の `when`、カシミール 3D のルートの点の `TimeStamp` |
 
 - ヘッダーで、開いたファイルを「トラック」「ルート」「ウェイポイント」のどれとして開くかを選べます（既定はトラック）。GPX の書き出しは、この種類に合わせて `trk`・`rte`・`wpt` になります
 - 線に属さない点（GPX の `wpt`、GeoJSON・KML の `Point`）は、ウェイポイントになります。GeoJSON・KML では、ファイルの先頭のルートに付きます。線が無く点だけのファイルは、既定では点を順につないだ 1 本のトラックになります
 - 続けて並ぶ、座標と時刻が同じ点は 1 つにまとめます。名前が既にあるルートと重なるときは、自動で別の名前にします
 - 標高が 1 点も無いルートは、国土地理院の標高データで補います
 - ポリゴンは読みません
-
-KML には、次の制約があります。
-
-- `gx:Track` は、3 点以上なら線として読みますが、時刻は読みません。2 点以下のときは、先頭の点しか読みません
-- 1 つの Placemark に複数の線をまとめたもの（`MultiGeometry`、`gx:MultiTrack`）は読みません
 
 ### 書き出しで残る情報
 
